@@ -137,7 +137,7 @@ export default function Home(){
  <div className="timer">{digits.map((v,i)=><div key={i}>{now?String(v).padStart(2,'0'):'––'}<small>{['Days','Hours','Minutes','Seconds'][i]}</small></div>)}</div></>}
  {open?<button className="primary" onClick={()=>modal.current?.showModal()}>{me.name?<Check/>:<Ticket/>}{me.name?'Joined · Edit entry':'Join the E-BBQ'}</button>:served?(plate?<a className="primary" download="E-BBQ-2027.png" href={plate}><Download/>Save my plate</a>:<span className="primary">{error||"Preparing your plate…"}</span>):<a className="primary" href="#kitchen"><ChefHat/>Watch the grill</a>}
  <div className="note"><Clock3 size={16}/>{open?'Entry closes at 11:00 PM':served?(error||'PNG image · E-BBQ 2027'):'Entry closed · Dinner at 12:20 AM'}{!served?' • Dhaka time':''}</div>
- <div className="sponsor">Powered by <strong>Pictorial Shop</strong></div>
+ <div className="sponsor">Powered by <strong><a href="https://pictorial.shop/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",textUnderlineOffset:"3px"}}>Pictorial Shop</a></strong></div>
  </div></section>
  <div className="panels">
  <section id="kitchen"><h2><ChefHat/>Live kitchen <b className="live">● LIVE</b></h2>
