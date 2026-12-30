@@ -64,7 +64,74 @@ function MusicControl(){
  <button className="outline music" onClick={toggle} aria-pressed={playing} aria-label={playing?'Pause music':'Play music'}>{playing?<Pause size={17}/>:<Music2 size={17}/>}{failed?'Retry':playing?'Pause':'Music'}</button>
  </>
 }
+async function makePass(name:string){
+ const c=document.createElement('canvas');c.width=1080;c.height=1410
+ const g=c.getContext('2d')!
+ const ink='#10152a',cream='#fff0cd',gold='#ffc347',red='#ff692e'
+ const box=(x:number,y:number,w:number,h:number,color:string)=>{
+  g.fillStyle=color;g.fillRect(x,y,w,h)
+ }
+ const label=(str:string,x:number,y:number,font:string,color:string,w:number,align:CanvasTextAlign='left')=>{
+  g.fillStyle=color;g.font=font;g.textAlign=align;g.fillText(str,x,y,w)
+ }
+ const img=new Image();img.src='/chef.webp'
+ await Promise.allSettled([img.decode(),document.fonts.load('90px DisplayFace'),document.fonts.load('bold 40px BodyFace'),document.fonts.load('700 80px Bangla','বাংলা')])
+ box(0,0,1080,1410,ink)
+ if(img.naturalWidth){
+  g.drawImage(img,384,0,696,464)
+  const fade=g.createLinearGradient(384,0,647,0)
+  fade.addColorStop(0,ink);fade.addColorStop(1,'transparent');g.fillStyle=fade;g.fillRect(384,0,263,464)
+ }
+ const bold=(n:number)=>'700 '+n+'px BodyFace, sans-serif'
+ const display=(n:number)=>n+'px DisplayFace, sans-serif'
+ label('PICTORIAL SHOP',62,86,bold(34),gold,375)
+ label('E-BBQ',54,246,display(175),cream,400)
+ label('PARTY PASS',57,367,display(100),red,410)
+ label('WELCOME 2027',63,427,bold(28),cream,395)
+ box(0,464,1080,758,cream);box(0,464,1080,10,red)
+ label('GUEST',64,546,bold(33),ink,290)
+ label('ENTRY CONFIRMED',1016,546,bold(31),'#99401a',430,'right')
+ const face='px BodyFace, Bangla, sans-serif'
+ let size=90
+ while(size>39){g.font='700 '+size+face;if(g.measureText(name).width<=950)break;size--}
+ label(name,60,660,'700 '+size+face,ink,960)
+ for(let x=30;x<1050;x+=32)box(x,712,16,4,'#bfae90')
+ for(const x of [0,1080]){g.fillStyle=ink;g.beginPath();g.arc(x,714,27,0,2*Math.PI);g.fill()}
+ label('31 DEC 2026  /  1 JAN 2027',62,799,display(52),ink,610)
+ label('DHAKA TIME',1016,797,bold(32),'#99401a',305,'right')
+ const events=['Entry closes & grilling begins','New Year fireworks','Plating begins','BBQ chicken & paratha served']
+ events.forEach((event,i)=>{
+  const y=888+i*85
+  label(times[i],64,y,bold(41),'#a03c13',228)
+  label(event,336,y,bold(40),ink,680)
+ })
+ box(0,1222,1080,188,red)
+ label('INVITE YOUR FRIENDS',540,1289,bold(36),ink,960,'center')
+ label(location.host,540,1371,display(70),ink,965,'center')
+ return c.toDataURL('image/png')
+}
+
+function PartyPass({name,invite,share,close}:{name:string,invite:()=>void,share:string,close:()=>void}){
+ const [src,setSrc]=useState(''),[failed,setFailed]=useState(false)
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{
+  let active=true
+  dialog.current?.showModal()
+  makePass(name).then(url=>{if(active)setSrc(url)}).catch(()=>{if(active)setFailed(true)})
+  return ()=>{active=false}
+ },[name])
+ return <dialog ref={dialog} aria-labelledby="passTitle" onClose={close} style={{padding:'18px',maxHeight:'94dvh',overflowY:'auto'}}>
+ <button className="close" aria-label="Close pass" onClick={()=>dialog.current?.close()}><X/></button>
+ <h2 id="passTitle" style={{fontSize:'1.22rem',margin:'0 28px 14px 0'}}>You’ve got your BBQ pass!</h2>
+ {src?<><img alt={'BBQ party pass for '+name+' with the full Dhaka schedule'} style={{display:'block',margin:'0 auto',width:'100%',maxHeight:'54dvh',objectFit:'contain'}} src={src}/>
+ <a className="primary" style={{width:'100%',margin:'16px auto',padding:13}} download="E-BBQ-Party-Pass.png" href={src}><Download size={20}/>Download pass</a></>:<p role="status">{failed?'Your entry is saved. Reopen My BBQ pass to retry.':'Creating your pass…'}</p>}
+ <button className="outline" style={{width:'100%',justifyContent:'center'}} onClick={invite}><Share2 size={18}/>{share||'Invite your friends'}</button>
+ <p style={{fontSize:'0.86rem',textAlign:'center',margin:'12px 0 0'}}>Share the party link with friends. Keep your pass or save it by pressing and holding the image.</p>
+ </dialog>
+}
+
 export default function Home(){
+ const [showPass,setShowPass]=useState(false)
  const [now,setNow]=useState(0),[list,setList]=useState<Guest[]|null>(null),[offline,setOffline]=useState(''),[me,setMe]=useState({name:'',city:''}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[share,setShare]=useState(''),[preview,setPreview]=useState(false),[paused,setPaused]=useState(false)
  const modal=useRef<HTMLDialogElement>(null),offset=useRef(0),connection=useRef<Awaited<ReturnType<typeof connect>>|null>(null)
  useEffect(()=>{
@@ -112,12 +179,12 @@ export default function Home(){
  if(!connection.current)return setError(offline||'Connecting to Firebase. Try again shortly.')
  await connection.current.save(entry)
  setMe(entry);try{localStorage.setItem('ebbq27',JSON.stringify(entry))}catch{}
- modal.current?.close()
+ modal.current?.close();setShowPass(true)
  }catch(e:any){setError(e.code==='permission-denied'?'Entry closed or blocked by Firestore rules.':'Unable to join. Check your connection and anonymous sign-in.')}finally{setBusy(false)}
  }
  async function invite(){
  const url=location.origin+'/'
- try{if(navigator.share)await navigator.share({title:'E-BBQ Party',text:'Join our New Year’s Eve cookout!',url})
+ try{if(navigator.share)await navigator.share({title:'E-BBQ Party',text:open?'Join me at the Pictorial Shop E-BBQ! Register before 11 PM on 31 December 2026 (Dhaka time).':'Watch the Pictorial Shop E-BBQ and New Year celebration with me!',url})
  else{await navigator.clipboard.writeText(url);setShare('Link copied!');setTimeout(()=>setShare(''),2500)}}
  catch(e){if((e as Error).name!=='AbortError')window.prompt('Copy the party link',url)}
  }
@@ -136,6 +203,7 @@ export default function Home(){
  {!served&&<><strong className="label">{open?'Party starts in':phase<3?'New Year in':'BBQ served in'}</strong>
  <div className="timer">{digits.map((v,i)=><div key={i}>{now?String(v).padStart(2,'0'):'––'}<small>{['Days','Hours','Minutes','Seconds'][i]}</small></div>)}</div></>}
  {open?<button className="primary" onClick={()=>modal.current?.showModal()}>{me.name?<Check/>:<Ticket/>}{me.name?'Joined · Edit entry':'Join the E-BBQ'}</button>:served?(plate?<a className="primary" download="E-BBQ-2027.png" href={plate}><Download/>Save my plate</a>:<span className="primary">{error||"Preparing your plate…"}</span>):<a className="primary" href="#kitchen"><ChefHat/>Watch the grill</a>}
+ {me.name&&<button className="outline" style={{order:4,marginTop:16,width:'fit-content',color:'var(--gold)'}} onClick={()=>setShowPass(true)}><Ticket size={19}/>My BBQ pass</button>}
  <div className="note"><Clock3 size={16}/>{open?'Entry closes at 11:00 PM':served?(error||'PNG image · E-BBQ 2027'):'Entry closed · Dinner at 12:20 AM'}{!served?' • Dhaka time':''}</div>
  <div className="sponsor">Powered by <strong><a href="https://pictorial.shop/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",textUnderlineOffset:"3px"}}>Pictorial Shop</a></strong></div>
  </div></section>
@@ -150,6 +218,7 @@ export default function Home(){
  <section id="schedule"><h2><Clock3/>Party schedule</h2><p>31 Dec 2026 – 1 Jan 2027 · Dhaka time (UTC+6)</p>
  <div className="events">{[Flame,PartyPopper,Drumstick,Utensils].map((Icon,i)=><div key={i}><Icon/><strong>{times[i]}</strong>{['Entry closes & grilling begins','New Year fireworks','Plating begins','Save your BBQ plate'][i]}</div>)}</div></section>
  </main>
+ {showPass&&me.name&&<PartyPass key={me.name} name={me.name} invite={invite} share={share} close={()=>setShowPass(false)}/>}
  <dialog ref={modal}><button className="close" aria-label="Close" onClick={()=>modal.current?.close()}><X/></button><h2>{me.name?'Edit your entry':'Join the E-BBQ'}</h2>
  {open?<form onSubmit={join}><label>Your name<input name="name" defaultValue={me.name} placeholder="Name or nickname" required maxLength={36}/></label><label>Location<input name="city" defaultValue={me.city} required maxLength={48} placeholder="City or town"/></label><p>Everyone can see your name and location on the guest list. Skip your street address.</p>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Saving…':me.name?'Save changes':'Join the E-BBQ'}</button></form>:<p>Entry is closed.</p>}</dialog>
  {preview&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setPreview(false)}><button className="close" aria-label="Close" onClick={()=>setPreview(false)}><X/></button><h2>BBQ process</h2>{[0,1,2,5].map((i,j)=><div className="step" key={i}><img src={'/food'+j+'.webp'} alt=""/><div><strong>{phases[i]}</strong><p>{['Before 11 PM','11:00 PM','11:30 PM','12:20 AM'][j]}</p></div></div>)}</dialog>}
