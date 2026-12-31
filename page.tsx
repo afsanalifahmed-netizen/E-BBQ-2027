@@ -117,7 +117,7 @@ function MusicControl(){
   if(!el.paused){el.pause();return}
   if(failed)el.load()
   setFailed(false)
-  el.volume=0.32
+  enableEffects();el.volume=0.32
   try{await el.play()}catch{setFailed(true)}
  }
  return <>
@@ -191,6 +191,170 @@ function PartyPass({name,invite,share,close}:{name:string,invite:()=>void,share:
  </dialog>
 }
 
+const midnight=start+60*min
+let sound:AudioContext|undefined
+function enableEffects(){
+ try{sound??=new AudioContext();void sound.resume().catch(()=>{})}catch{}
+}
+function firecracker(){
+ const ac=sound
+ if(!ac||ac.state!=='running')return
+ const b=ac.createBuffer(1,Math.round(ac.sampleRate*.48),ac.sampleRate)
+ const samples=b.getChannelData(0)
+ for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*Math.exp(-7*i/samples.length)*.12
+ for(const delay of [0,.21,.54,.65,1.03]){
+ const src=ac.createBufferSource();src.buffer=b;src.playbackRate.value=.7+Math.random()*.6
+ src.connect(ac.destination);src.start(ac.currentTime+delay)
+ }
+}
+function LastSeconds({seconds}:{seconds:number}){
+ const ref=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close()},[])
+ return <dialog ref={ref} id="last-ten" aria-label="New Year countdown">
+ <div><small>PICTORIAL SHOP  ✦  E-BBQ</small>
+ <strong key={seconds}>{seconds}</strong>
+ <b>SECONDS TO 2027</b></div>
+ <button className="outline" onClick={()=>ref.current?.close()}>Skip countdown</button></dialog>
+}
+const FounderLetter=React.memo(function FounderLetter(){
+ return <article className="ps-letter" lang="bn">
+ <h2>এই তোমাকেই বলছি,</h2>
+ <p>হয়তো আজকে সবার ছাদে বারবিকিউ হচ্ছে না। কেউ বাসায় একা, কেউ পরিবার থেকে দূরে, কেউবা ব্যস্ত জীবনের মাঝে আটকে আছে। তাই আমাদের এই ছোট্ট আয়োজন, যেন বছরের শেষ রাতে কেউ নিজেকে একা মনে না করে।</p>
+ <p>এটা ইন্সটাগ্রামে স্টোরি দিলে ট্যাগ দিও : <a href="https://www.instagram.com/afsan_ahmed_alif/" target="_blank" rel="noopener noreferrer">@afsan_ahmed_alif</a></p>
+ <p>ভালো থেকো, ভালো রেখো।</p>
+ <strong>Happy New Year 2027!</strong><br/>With love, Founder - Pictorial Shop
+ </article>
+})
+const finaleStyle=`
+#last-ten{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-height:none;max-width:none;border-radius:0;color:#ffdb92;text-align:center;background:radial-gradient(ellipse at center,#60271f,#101124 63%,#090b14)}
+#last-ten[open]{display:grid;place-items:center}
+#last-ten small,#last-ten b{letter-spacing:.18em;font-size:clamp(12px,3vw,20px)}
+#last-ten strong{display:block;font:900 min(49vw,52vh)/1.1 Display,Impact,sans-serif;color:#fff4db;text-shadow:0 0 54px #ff782d99}
+#last-ten button{position:absolute;bottom:6%;color:white}
+@media(prefers-reduced-motion:no-preference){#last-ten strong{animation:countpop .7s ease-out}@keyframes countpop{from{transform:scale(.7);opacity:.4}to{transform:scale(1);opacity:1}}}
+.ps-letter,.ps-present{padding:clamp(20px,4vw,36px);margin:20px auto;border-radius:20px}
+.ps-letter{background:#fff1d2;color:#342122;border-top:6px solid #ff773e;font:18px/1.65 Bangla,BodyFace,sans-serif}
+.ps-letter h2,.ps-letter strong,.ps-letter a{color:#972f14}
+.ps-letter p{font:inherit;color:inherit;margin:14px 0;max-width:none}
+.ps-letter a{text-decoration:underline;overflow-wrap:anywhere}
+.ps-present{text-align:center;background:linear-gradient(120deg,#371e25,#201b30);border:1px solid #99502c}
+.ps-present .primary{margin:12px auto 0;width:fit-content}
+.ps-present h2{justify-content:center;color:#ffdc94}
+.ps-present p{color:#fff0d4;margin:8px auto}
+.ps-present code{display:inline-block;border:2px dashed #ff994c;color:#ffe0a0;padding:10px 24px;border-radius:12px;letter-spacing:3px;font-size:24px;user-select:all}
+`
+
+// Set true only after activating the matching 10% code in Shopify for Jan 1, Dhaka time.
+const couponActive = true
+function MidnightGift({valid}:{valid:boolean}){
+ const [opened,setOpened]=useState(false)
+ return <aside className="ps-present">
+ <h2>{opened?'✨ Happy New Year!':'🎁 A New Year surprise'}</h2>
+ {!opened?<button className="primary" onClick={()=>setOpened(true)}>Open your gift</button>:
+ <div aria-live="polite">{couponActive&&valid?<><p>Enjoy 10% off at Pictorial Shop with this code</p><code>BBQ2027</code><p>Valid on 1 January 2027 · Dhaka time</p><a className="primary" href="https://pictorial.shop/discount/BBQ2027" target="_blank" rel="noopener noreferrer">Shop with 10% off ↗</a></>:<>
+ <p lang="bn">নতুন বছরের প্রথম উপহারটা হোক তোমার নিজের জন্য। আমাদের চারটি পছন্দ থেকে বেছে নাও।</p>
+ <a className="primary" href="#gifts">Explore our four gifts ↓</a></>}</div>}
+ </aside>
+}
+async function personalCard(message:string,name:string){
+ if(document.fonts)await Promise.allSettled([document.fonts.load('44px Bangla','প্রিয়'),document.fonts.load('44px BodyFace'),document.fonts.load('82px DisplayFace')])
+ const canvas=document.createElement('canvas')
+ canvas.width=1080
+ const measure=document.createElement('canvas').getContext('2d')!
+ const body='44px BodyFace,Bangla,sans-serif'
+ measure.font=body
+ const lines:string[]=[]
+ const segment=typeof Intl.Segmenter==='function'?new Intl.Segmenter('bn',{granularity:'grapheme'}):null
+ for(const paragraph of message.trim().split(/\r?\n/)){
+  let row=''
+  for(const word of paragraph.trim().split(/\s+/)){
+   const next=row?row+' '+word:word
+   if(measure.measureText(next).width<=878){row=next;continue}
+   if(row)lines.push(row)
+   row=''
+   const parts=segment?Array.from(segment.segment(word),s=>s.segment):Array.from(word)
+   for(const part of parts){
+    if(row&&measure.measureText(row+part).width>878){lines.push(row);row=''}
+    row+=part
+   }
+  }
+  lines.push(row)
+ }
+ if(lines.length>40)throw Error('Too many lines')
+ const h=canvas.height=Math.max(1350,570+lines.length*74)
+ const ctx=canvas.getContext('2d')!
+ ctx.fillStyle='#101627';ctx.fillRect(0,0,1080,h)
+ ctx.strokeStyle='#ffab54';ctx.lineWidth=3;ctx.strokeRect(32,32,1016,h-64)
+ ctx.fillStyle='#ffd08b';ctx.font='bold 30px BodyFace,sans-serif';ctx.fillText('E-BBQ    /    A LETTER TO MYSELF',86,113)
+ ctx.font='86px DisplayFace,sans-serif';ctx.fillStyle='#fff0cb';ctx.fillText('DEAR ME IN 2027,',82,228,900)
+ ctx.fillStyle='#fff0cb';ctx.fillRect(60,293,960,h-445)
+ ctx.fillStyle='#232031';ctx.font=body
+ lines.forEach((line,i)=>ctx.fillText(line,102,389+i*74,878))
+ ctx.fillStyle='#9e3619';ctx.font='bold 40px BodyFace,Bangla,sans-serif'
+ ctx.fillText(name?'— '+name:'With love, me',102,h-215,875)
+ ctx.font='30px BodyFace,sans-serif';ctx.fillStyle='#ffc064';ctx.fillText('PICTORIAL SHOP',85,h-79)
+ ctx.textAlign='right';ctx.fillText('2026   ✦   2027',990,h-79)
+ return canvas.toDataURL('image/png')
+}
+const Reflections=React.memo(function Reflections({name}:{name:string}){
+ const [note,setNote]=useState(''),[stage,setStage]=useState(0)
+ const [letter,setLetter]=useState(''),[image,setImage]=useState(''),[busy,setBusy]=useState(false),[problem,setProblem]=useState('')
+ useEffect(()=>{
+  if(stage!==1)return
+  const timer=setTimeout(()=>{setNote('');setStage(2)},1650)
+  return ()=>clearTimeout(timer)
+ },[stage])
+ async function prepare(){
+  if(!letter.trim()||busy)return
+  setBusy(true);setProblem('')
+  try{setImage(await personalCard(letter,name))}
+  catch(e){setProblem(e instanceof Error&&e.message==='Too many lines'?'একটু কম লাইন ব্যবহার করো।':'ছবি তৈরি করা যায়নি। লেখাটি কপি করে রাখো।')}
+  finally{setBusy(false)}
+ }
+ return <div id="year-notes">
+ <style>{`
+ #year-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0;align-items:start}
+ #year-notes article{padding:clamp(17px,3vw,28px);border-radius:20px;border:1px solid #603931;background:radial-gradient(ellipse at top right,#542516,transparent 65%),#191524}
+ #year-notes article+article{background:radial-gradient(ellipse at top right,#30356a,transparent 65%),#12192a;border-color:#3c4369}
+ #year-notes h2{color:#fff1d6;font-size:clamp(20px,2vw,26px);margin:10px 0}
+ #year-notes small{font:bold 12px BodyFace,sans-serif;color:#ffc477;letter-spacing:.12em}
+ #year-notes label,#year-notes p{display:block;font:17px/1.6 Bangla,BodyFace,sans-serif;color:#f6e9df;margin:8px 0}
+ #year-notes textarea{box-sizing:border-box;display:block;width:100%;resize:vertical;background:#0c0e19;color:#fff6e9;border:1px solid #615773;border-radius:12px;padding:14px;font:17px/1.55 BodyFace,Bangla,sans-serif;min-height:115px;margin:12px 0}
+ #year-notes textarea::placeholder{color:#b5b4c7}
+ #year-notes .primary{width:100%;margin:12px 0 0;padding:13px}
+ #year-notes button:disabled{opacity:.55;cursor:default}
+ #year-notes .paper{padding:24px 14px;border-radius:12px;text-align:center;color:#381817;background:#ffe4ac;font:19px/1.6 Bangla,BodyFace,sans-serif;overflow-wrap:anywhere;white-space:pre-wrap}
+ #year-notes .coal{position:relative;overflow:hidden;min-height:110px}
+ #year-notes .coal i{position:absolute;bottom:-15px;font-size:45px;font-style:normal}
+ #year-notes img{display:block;width:100%;max-width:380px;margin:16px auto;border-radius:12px}
+ #year-notes .hint{font-size:14px;color:#cbc5d5;margin:10px 0 0}
+ @media(max-width:740px){#year-notes{grid-template-columns:1fr}}
+ @media(prefers-reduced-motion:no-preference){
+ #year-notes .paper{animation:ash26 1.6s forwards}
+ #year-notes i{animation:embers26 1s ease-in infinite}
+ @keyframes ash26{45%{background:#ed6e24;color:#391410}to{background:#240e0b;opacity:0;transform:translateY(-30px) rotate(-6deg) scale(.65)}}
+ @keyframes embers26{from{transform:translateY(25px) scale(.8)}to{transform:translateY(-105px) scale(1.4);opacity:0}}}
+ `}</style>
+ <article><small>01   /   LET GO</small><h2>Leave Something in 2026</h2>
+ {stage===0?<><label htmlFor="leave26">কী রেখে যেতে চাও ২০২৬ সালে?</label>
+ <textarea id="leave26" autoComplete="off" spellCheck={false} maxLength={140} value={note} placeholder="যেমন, সবাইকে খুশি করার চাপ…" onChange={e=>setNote(e.target.value)}/>
+ <button className="primary" disabled={!note.trim()} onClick={()=>setStage(1)}>🔥 Burn it</button></>:stage===1?<div className="coal"><div className="paper">{note}</div>{Array.from({length:9},(_,i)=><i aria-hidden="true" key={i} style={{left:i*11+'%',animationDelay:-i*.27+'s'}}>🔥</i>)}</div>:<>
+ <p role="status">লেখাটা পুড়ে গেল। এবার একটু হালকা মনে শুরু হোক ২০২৭।</p>
+ <button className="outline" onClick={()=>setStage(0)}>Write another</button></>}
+ <p className="hint">শুধু তোমার স্ক্রিনে। পুড়ে গেলে লেখাটা মুছে যাবে।</p></article>
+ <article><small>02   /   LOOK AHEAD</small><h2>A Letter to Myself</h2>
+ {!image?<><label htmlFor="me27">২০২৭ সালের তোমাকে আজ কী বলতে চাও?</label>
+ <textarea id="me27" autoComplete="off" spellCheck={false} disabled={busy} value={letter} maxLength={500} placeholder="প্রিয় আমি, এই বছর নিজের জন্য একটু সময় রেখো…" onChange={e=>setLetter(e.target.value)}/>
+ <button className="primary" disabled={!letter.trim()||busy} onClick={prepare}>{busy?'Preparing…':'✉  Create my card'}</button>
+ <p className="hint">{letter.length}/500 · চিঠি সার্ভারে যাবে না। পেজ ছাড়ার আগে ছবি সেভ করো।</p>
+ {problem&&<p role="alert">{problem}</p>}</>:<>
+ <img src={image} alt="Your private letter to yourself"/>
+ <a className="primary" href={image} download="Letter-to-Myself-2027.png"><Download size={18}/>Save my letter</a>
+ <p className="hint">ছবিতে চেপে ধরেও সেভ করতে পারো।</p>
+ <button className="text" onClick={()=>setImage('')}>Edit letter</button> · <button className="text" onClick={()=>{setImage('');setLetter('')}}>Clear</button></>}
+ </article></div>
+})
+
 export default function Home(){
  const [showPass,setShowPass]=useState(false)
  const [now,setNow]=useState(0),[list,setList]=useState<Guest[]|null>(null),[offline,setOffline]=useState(''),[me,setMe]=useState({name:'',city:''}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[share,setShare]=useState(''),[preview,setPreview]=useState(false),[paused,setPaused]=useState(false)
@@ -215,11 +379,13 @@ export default function Home(){
  },()=>setOffline('Unable to load guest list. Check Firestore access and refresh.')).then(c=>{
   if(closed)c.stop();else connection.current=c
  }).catch(e=>setOffline('Unable to connect to Firebase. Refresh to retry.'))
- const tick=setInterval(()=>setNow(Date.now()+offset.current),500)
+ let tick=0
+ const update=()=>{const t=Date.now()+offset.current;setNow(t);tick=window.setTimeout(update,Math.min(500,1000-t%1000+2))}
+ update()
  const refresh=()=>clock().catch(()=>{})
  const poll=setInterval(refresh,300000)
  window.addEventListener('focus',refresh)
- return()=>{closed=true;connection.current?.stop();clearInterval(tick);clearInterval(poll);window.removeEventListener('focus',refresh)}
+ return()=>{closed=true;connection.current?.stop();clearTimeout(tick);clearInterval(poll);window.removeEventListener('focus',refresh)}
  },[])
  const elapsed=(now-start)/min,phase=elapsed<0?0:elapsed<30?1:elapsed<60?2:elapsed<70?3:elapsed<80?4:5
  const open=phase===0,served=phase===5,party=phase===3,food=[0,1,2,2,2,3][phase]
@@ -229,6 +395,15 @@ export default function Home(){
  makePlate(me.name).then(src=>{if(active)setPlate(src)}).catch(()=>{if(active)setError('Please reload to generate your plate.')})
  return()=>{active=false}
  },[served,me.name])
+ const secondsLeft=Math.ceil((midnight-now)/1000)
+ const previous=useRef(0)
+ useEffect(()=>{
+ if(previous.current>=midnight-11000&&previous.current<midnight&&now>=midnight&&now<midnight+2000){
+ const player=document.querySelector('audio')
+ if(player&&!player.paused&&!player.muted)firecracker()
+ }
+ previous.current=now
+ },[now])
  const remaining=now?Math.max(0,Math.ceil((start+(open?0:phase<3?60:80)*min-now)/1000)):0
  useEffect(()=>{if(party||served){modal.current?.close();setPreview(false);window.scrollTo(0,0)}},[party,served])
  const digits=[Math.floor(remaining/86400),Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60]
@@ -250,6 +425,8 @@ export default function Home(){
  catch(e){if((e as Error).name!=='AbortError')window.prompt('Copy the party link',url)}
  }
  return <>
+ <style>{finaleStyle}</style>
+ {secondsLeft>0&&secondsLeft<=10&&<LastSeconds seconds={secondsLeft}/>}
  <header><nav><a className="logo" href="#"><Flame fill="#ff6327" stroke="#ff6327" size={34}/>E-BBQ</a>
  <div className="links"><a href="#kitchen">Live kitchen</a><a href="#guests">Guest list</a><a href="#schedule">Schedule</a><a href="#gifts">Gifts</a></div>
  <div className="actions"><MusicControl/><button className="outline" onClick={invite}><Share2 size={17}/>{share||'Share invite'}</button></div></nav></header>
@@ -268,6 +445,9 @@ export default function Home(){
  <div className="note"><Clock3 size={16}/>{open?'Entry closes at 11:00 PM':served?(error||'PNG image · E-BBQ 2027'):'Entry closed · Dinner at 12:20 AM'}{!served?' • Dhaka time':''}</div>
  <div className="sponsor">Powered by <strong><a href="https://pictorial.shop/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",textUnderlineOffset:"3px"}}>Pictorial Shop</a></strong></div>
  </div></section>
+ {served&&<MidnightGift valid={now<midnight+86400000}/>}
+ {now>=midnight&&<FounderLetter/>}
+ <Reflections name={me.name}/>
  <div className="panels">
  <section id="kitchen"><h2><ChefHat/>Live kitchen <b className="live">● LIVE</b></h2>
  <button className="scene" onClick={()=>setPreview(true)} aria-label="View BBQ process"><img src={'/food'+food+'.webp'} alt={phases[phase]}/><span>{phases[phase]}</span></button>
@@ -289,4 +469,5 @@ export default function Home(){
 }
 
 createRoot(document.getElementById('root')!).render(<Home/>)
+
 
