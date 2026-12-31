@@ -4,6 +4,67 @@ import './globals.css'
 import {connect} from './firebase.js'
 import {useEffect,useRef,useState} from 'react'
 import {Music2,Pause,Flame,Users,Share2,CalendarDays,Clock3,ChefHat,Ticket,MapPin,X,Download,Check,PartyPopper,Utensils,Drumstick} from 'lucide-react'
+
+const gifts=[
+  {
+    "name": "Cute Duck Hair Clip 5 Pcs",
+    "price": "149",
+    "url": "https://pictorial.shop/products/cute-duck-hair-clip-5-pcs",
+    "img": "https://pictorial.shop/cdn/shop/files/3A752E62-D690-495A-B050-BE2A86D36A48.jpg?v=1788361092&width=533",
+    "icon": "🐥"
+  },
+  {
+    "name": "Bubu Panda Touch Lamp",
+    "price": "",
+    "url": "https://pictorial.shop/products/bubu-panda-touch-lamp-soft-glow-edition",
+    "img": "https://pictorial.shop/cdn/shop/files/IMG_5551_JPG.jpg?v=1772371288&width=533",
+    "icon": "🐼"
+  },
+  {
+    "name": "Colour Changing Cat Lamp",
+    "price": "349",
+    "url": "https://pictorial.shop/products/cute-soft-colour-changing-cat-lamp",
+    "img": "https://pictorial.shop/cdn/shop/files/0785BF1E-019A-4131-9F1A-0916F05CD4E6.jpg?v=1764322128&width=533",
+    "icon": "🐱"
+  },
+  {
+    "name": "Tangerines Hair Clip Set",
+    "price": "299",
+    "url": "https://pictorial.shop/products/when-life-gives-you-tangerines-hair-clip-set-pre-order",
+    "img": "https://pictorial.shop/cdn/shop/files/rn-image_picker_lib_temp_4dd4f1d7-58f0-4abd-997b-6067d940b78e.jpg?v=1778680793&width=533",
+    "icon": "🍊"
+  }
+]
+const ShopGifts=React.memo(function ShopGifts(){
+ return <section id="gifts" aria-labelledby="gift-heading">
+ <style>{`
+ #gifts{margin:24px 0 36px;padding:clamp(14px,3vw,28px);background:#141725;border:1px solid #303344;border-radius:20px}
+ #gifts .gift-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+ #gifts .gift-head small{display:block;font-weight:700;font-size:11px;letter-spacing:2px;color:#ffc353;margin-bottom:6px}
+ #gifts h2{margin:0;color:#fff2cf;font-size:clamp(22px,4vw,32px)}
+ #gifts a{text-decoration:none;color:#ffcc75;font-weight:700}
+ #gifts .gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,2vw,18px)}
+ #gifts .gift-card{background:#0c1020;overflow:hidden;border-radius:14px;border:1px solid #32384c;display:flex;flex-direction:column}
+ #gifts .gift-card:hover,#gifts a:focus-visible{outline:2px solid #ff823f;outline-offset:2px}
+ #gifts .gift-photo{display:grid;place-items:center;background:#fff0d0;aspect-ratio:1;position:relative;font-size:48px}
+ #gifts img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+ #gifts img[hidden]{display:none}
+ #gifts strong{padding:12px 10px;color:#fff5df;font-size:clamp(14px,1.6vw,17px);line-height:1.35}
+ #gifts .gift-buy{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;margin-top:auto;padding:0 10px 13px;font-size:16px}
+ #gifts .gift-buy span{color:#ff9967;font-size:13px}
+ #gifts p{font-size:12px;color:#bfc2cf;margin:14px 0 0}
+ @media(max-width:740px){#gifts .gift-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ `}</style>
+ <div className="gift-head"><div><small>PICTORIAL SHOP</small><h2 id="gift-heading">New Year gift picks</h2></div>
+ <a href="https://pictorial.shop/collections/all" target="_blank" rel="noopener noreferrer">Explore gifts ↗</a></div>
+ <div className="gift-grid">{gifts.map(item=><a key={item.url} className="gift-card" href={item.url} target="_blank" rel="noopener noreferrer">
+ <div className="gift-photo" aria-hidden="true">{item.icon}<img loading="lazy" decoding="async" alt="" src={item.img} onError={e=>{e.currentTarget.hidden=true}}/></div>
+ <strong>{item.name}</strong><div className="gift-buy">{item.price?'৳'+item.price:'Check price'}<span>View gift ↗</span></div>
+ </a>)}</div>
+ <p>Check current prices and availability at Pictorial Shop.</p>
+ </section>
+})
+
 const start=Date.parse("2026-12-31T23:00:00+06:00"),min=60000
 const phases=['Marinating the chicken','On the grill','Brushing on the glaze','Resting the chicken','Plating up','Dinner is served!']
 const desc=['The chicken is soaking up the spices. The grill fires up at 11 PM.','Turning the chicken over hot coals.','One last brush of sauce for those caramelized edges.','The chicken is resting while we ring in 2027.','Folding the paratha and adding the sauce.','BBQ chicken, flaky paratha and dipping sauce. Enjoy!']
@@ -190,7 +251,7 @@ export default function Home(){
  }
  return <>
  <header><nav><a className="logo" href="#"><Flame fill="#ff6327" stroke="#ff6327" size={34}/>E-BBQ</a>
- <div className="links"><a href="#kitchen">Live kitchen</a><a href="#guests">Guest list</a><a href="#schedule">Schedule</a></div>
+ <div className="links"><a href="#kitchen">Live kitchen</a><a href="#guests">Guest list</a><a href="#schedule">Schedule</a><a href="#gifts">Gifts</a></div>
  <div className="actions"><MusicControl/><button className="outline" onClick={invite}><Share2 size={17}/>{share||'Share invite'}</button></div></nav></header>
  <main>
  <section className="hero">
@@ -217,6 +278,7 @@ export default function Home(){
  </section></div>
  <section id="schedule"><h2><Clock3/>Party schedule</h2><p>31 Dec 2026 – 1 Jan 2027 · Dhaka time (UTC+6)</p>
  <div className="events">{[Flame,PartyPopper,Drumstick,Utensils].map((Icon,i)=><div key={i}><Icon/><strong>{times[i]}</strong>{['Entry closes & grilling begins','New Year fireworks','Plating begins','Save your BBQ plate'][i]}</div>)}</div></section>
+ <ShopGifts/>
  </main>
  {showPass&&me.name&&<PartyPass key={me.name} name={me.name} invite={invite} share={share} close={()=>setShowPass(false)}/>}
  <dialog ref={modal}><button className="close" aria-label="Close" onClick={()=>modal.current?.close()}><X/></button><h2>{me.name?'Edit your entry':'Join the E-BBQ'}</h2>
@@ -227,3 +289,4 @@ export default function Home(){
 }
 
 createRoot(document.getElementById('root')!).render(<Home/>)
+
