@@ -5,6 +5,42 @@ import {connect} from './firebase.js'
 import {useEffect,useRef,useState} from 'react'
 import {Music2,Pause,Flame,Users,Share2,CalendarDays,Clock3,ChefHat,Ticket,MapPin,X,Download,Check,PartyPopper,Utensils,Drumstick} from 'lucide-react'
 
+const measurementId = 'G-MKFNKQ4GGC'
+type AnalyticsWindow = Window & {
+ dataLayer?: unknown[]
+ gtag?: (...args: unknown[]) => void
+ ebbqAnalyticsReady?: boolean
+}
+function initAnalytics(){
+ const w = window as AnalyticsWindow
+ if(w.ebbqAnalyticsReady) return
+ try {
+  w.dataLayer = w.dataLayer || []
+  if(!w.gtag) w.gtag = function(){ w.dataLayer!.push(arguments) }
+  if(!document.querySelector('script[src*="googletagmanager.com/gtag/js"]')){
+   const script = document.createElement('script')
+   script.async = true
+   script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId
+   document.head.appendChild(script)
+   w.gtag('js', new Date())
+  }
+  w.gtag('config', measurementId, {
+   allow_google_signals: false,
+   allow_ad_personalization_signals: false
+  })
+  w.ebbqAnalyticsReady = true
+ } catch { /* Keep the party usable when tracking is blocked. */ }
+}
+type PartyAction = 'registration_complete' | 'plate_download' | 'product_click' |
+ 'reflection_burn' | 'letter_created' | 'letter_download'
+function track(action: PartyAction, product?: string){
+ try {
+  const w = window as AnalyticsWindow
+  w.gtag?.('event', action, { send_to: measurementId,
+   ...(product ? {product_name: product} : {}) })
+ } catch { /* Analytics must never interrupt an action. */ }
+}
+
 const gifts=[
   {
     "name": "Cute Duck Hair Clip 5 Pcs",
@@ -57,7 +93,7 @@ const ShopGifts=React.memo(function ShopGifts(){
  `}</style>
  <div className="gift-head"><div><small>PICTORIAL SHOP</small><h2 id="gift-heading">New Year gift picks</h2></div>
  <a href="https://pictorial.shop/collections/all" target="_blank" rel="noopener noreferrer">Explore gifts ↗</a></div>
- <div className="gift-grid">{gifts.map(item=><a key={item.url} className="gift-card" href={item.url} target="_blank" rel="noopener noreferrer">
+ <div className="gift-grid">{gifts.map(item=><a key={item.url} className="gift-card" href={item.url} onClick={()=>track('product_click',item.name)} target="_blank" rel="noopener noreferrer">
  <div className="gift-photo" aria-hidden="true">{item.icon}<img loading="lazy" decoding="async" alt="" src={item.img} onError={e=>{e.currentTarget.hidden=true}}/></div>
  <strong>{item.name}</strong><div className="gift-buy">{item.price?'৳'+item.price:'Check price'}<span>View gift ↗</span></div>
  </a>)}</div>
@@ -301,13 +337,13 @@ const Reflections=React.memo(function Reflections({name}:{name:string}){
  const [letter,setLetter]=useState(''),[image,setImage]=useState(''),[busy,setBusy]=useState(false),[problem,setProblem]=useState('')
  useEffect(()=>{
   if(stage!==1)return
-  const timer=setTimeout(()=>{setNote('');setStage(2)},1650)
+  const timer=setTimeout(()=>{setNote('');setStage(2);track('reflection_burn')},1650)
   return ()=>clearTimeout(timer)
  },[stage])
  async function prepare(){
   if(!letter.trim()||busy)return
   setBusy(true);setProblem('')
-  try{setImage(await personalCard(letter,name))}
+  try{setImage(await personalCard(letter,name));track('letter_created')}
   catch(e){setProblem(e instanceof Error&&e.message==='Too many lines'?'একটু কম লাইন ব্যবহার করো।':'ছবি তৈরি করা যায়নি। লেখাটি কপি করে রাখো।')}
   finally{setBusy(false)}
  }
@@ -349,7 +385,7 @@ const Reflections=React.memo(function Reflections({name}:{name:string}){
  <p className="hint">{letter.length}/500 · চিঠি সার্ভারে যাবে না। পেজ ছাড়ার আগে ছবি সেভ করো।</p>
  {problem&&<p role="alert">{problem}</p>}</>:<>
  <img src={image} alt="Your private letter to yourself"/>
- <a className="primary" href={image} download="Letter-to-Myself-2027.png"><Download size={18}/>Save my letter</a>
+ <a className="primary" href={image} onClick={()=>track('letter_download')} download="Letter-to-Myself-2027.png" ><Download size={18}/>Save my letter</a>
  <p className="hint">ছবিতে চেপে ধরেও সেভ করতে পারো।</p>
  <button className="text" onClick={()=>setImage('')}>Edit letter</button> · <button className="text" onClick={()=>{setImage('');setLetter('')}}>Clear</button></>}
  </article></div>
@@ -360,6 +396,7 @@ export default function Home(){
  const [now,setNow]=useState(0),[list,setList]=useState<Guest[]|null>(null),[offline,setOffline]=useState(''),[me,setMe]=useState({name:'',city:''}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[share,setShare]=useState(''),[preview,setPreview]=useState(false),[paused,setPaused]=useState(false)
  const modal=useRef<HTMLDialogElement>(null),offset=useRef(0),connection=useRef<Awaited<ReturnType<typeof connect>>|null>(null)
  useEffect(()=>{
+ initAnalytics()
  let closed=false
  try{const existing=localStorage.getItem('ebbq27');if(existing)setMe(JSON.parse(existing))}catch{}
  setNow(Date.now())
@@ -414,6 +451,7 @@ export default function Home(){
  try{
  if(!connection.current)return setError(offline||'Connecting to Firebase. Try again shortly.')
  await connection.current.save(entry)
+ if(!me.name)track('registration_complete')
  setMe(entry);try{localStorage.setItem('ebbq27',JSON.stringify(entry))}catch{}
  modal.current?.close();setShowPass(true)
  }catch(e:any){setError(e.code==='permission-denied'?'Entry closed or blocked by Firestore rules.':'Unable to join. Check your connection and anonymous sign-in.')}finally{setBusy(false)}
@@ -440,7 +478,7 @@ export default function Home(){
  {(party||served)&&<p className="wish" lang="bn">{me.name&&<>{greet(me.name)}<br/></>}{wish}</p>}
  {!served&&<><strong className="label">{open?'Party starts in':phase<3?'New Year in':'BBQ served in'}</strong>
  <div className="timer">{digits.map((v,i)=><div key={i}>{now?String(v).padStart(2,'0'):'––'}<small>{['Days','Hours','Minutes','Seconds'][i]}</small></div>)}</div></>}
- {open?<button className="primary" onClick={()=>modal.current?.showModal()}>{me.name?<Check/>:<Ticket/>}{me.name?'Joined · Edit entry':'Join the E-BBQ'}</button>:served?(plate?<a className="primary" download="E-BBQ-2027.png" href={plate}><Download/>Save my plate</a>:<span className="primary">{error||"Preparing your plate…"}</span>):<a className="primary" href="#kitchen"><ChefHat/>Watch the grill</a>}
+ {open?<button className="primary" onClick={()=>modal.current?.showModal()}>{me.name?<Check/>:<Ticket/>}{me.name?'Joined · Edit entry':'Join the E-BBQ'}</button>:served?(plate?<a className="primary" onClick={()=>track('plate_download')} download="E-BBQ-2027.png"  href={plate}><Download/>Save my plate</a>:<span className="primary">{error||"Preparing your plate…"}</span>):<a className="primary" href="#kitchen"><ChefHat/>Watch the grill</a>}
  {me.name&&<button className="outline" style={{order:4,marginTop:16,width:'fit-content',color:'var(--gold)'}} onClick={()=>setShowPass(true)}><Ticket size={19}/>My BBQ pass</button>}
  <div className="note"><Clock3 size={16}/>{open?'Entry closes at 11:00 PM':served?(error||'PNG image · E-BBQ 2027'):'Entry closed · Dinner at 12:20 AM'}{!served?' • Dhaka time':''}</div>
  <div className="sponsor">Powered by <strong><a href="https://pictorial.shop/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",textUnderlineOffset:"3px"}}>Pictorial Shop</a></strong></div>
